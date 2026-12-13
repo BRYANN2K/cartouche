@@ -12,6 +12,12 @@
   Windows games from Steam, Epic, GOG, Amazon or an installer, and your console games, in one library.
 </p>
 
+> [!IMPORTANT]
+> **Help test Cartouche 0.2.0-beta.1.** In Settings, turn on **Receive beta updates** and click **Check for Updates…**. You can also find the beta on the [Releases page](https://github.com/BRYANN2K/cartouche/releases) once published.
+>
+> Try a game you know well. Open the in-game menu with **⌥C**, change the FPS cap, then quit and relaunch the game.
+> **[Open an issue](https://github.com/BRYANN2K/cartouche/issues/new) for every bug, even a small one.** Include your Cartouche version, Mac chip, macOS version, game, store, steps to reproduce and what you expected to happen. [Report security issues privately](SECURITY.md).
+
 <p align="center">
   <a href="https://cartouche.bryann2k.dev">Website</a>
   ·
