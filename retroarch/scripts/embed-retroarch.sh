@@ -7,6 +7,7 @@ set -eu
 retroarch=${1:?RetroArch.app}
 cartouche=${2:?Cartouche.app}
 identity=${3:--}
+root=$(cd "$(dirname "$0")/../.." && pwd)
 
 if [ ! -d "$cartouche/Contents/MacOS" ]; then
     echo "embed-retroarch: $cartouche is not an app bundle, run: make app" >&2
@@ -26,7 +27,8 @@ if [ -d "$embedded/Contents/Frameworks" ]; then
             codesign -f -s "$identity" --preserve-metadata=identifier,entitlements,flags "$item"
         done
 fi
-codesign -f -s "$identity" --preserve-metadata=identifier,entitlements,flags "$embedded"
-codesign -f -s "$identity" "$cartouche"
+# Do not inherit the upstream development profile or debugger access.
+codesign -f -s "$identity" -o runtime --entitlements "$root/retroarch/RetroArch.entitlements" "$embedded"
+codesign -f -s "$identity" -o runtime --entitlements "$root/app/Cartouche.entitlements" "$cartouche"
 codesign --verify --strict --deep "$cartouche"
 echo "==> Embedded RetroArch in $embedded, signed with ${identity}"

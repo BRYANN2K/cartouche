@@ -35,10 +35,14 @@ done <<< "$machos"
 broken=""
 for h in "$APP/Contents/Helpers/"*; do
     [ -e "$h" ] || continue
+    if [ "$h" = "$APP/Contents/Helpers/RetroArch.app" ]; then
+        h="$h/Contents/MacOS/RetroArch"
+    fi
+    if [ ! -f "$h" ]; then broken="$broken ${h##*/}(not a file)"; continue; fi
     file -b "$h" | grep -q 'Mach-O' || broken="$broken ${h##*/}($(wc -c < "$h" | tr -d ' ') bytes)"
 done
-for need in cartouche-mcp innoextract libarchive.dylib; do [ -e "$APP/Contents/Helpers/$need" ] || broken="$broken $need(missing)"; done
-[ -z "$broken" ] && r PASS "helpers are real binaries" "cartouche-mcp, innoextract, libarchive.dylib" || r FAIL "helpers are real binaries" "$broken"
+for need in cartouche-mcp innoextract libarchive.dylib RetroArch.app/Contents/MacOS/RetroArch; do [ -e "$APP/Contents/Helpers/$need" ] || broken="$broken $need(missing)"; done
+[ -z "$broken" ] && r PASS "helpers are real binaries" "cartouche-mcp, innoextract, libarchive.dylib, RetroArch" || r FAIL "helpers are real binaries" "$broken"
 [ -s "$OUT/absolute-loads.txt" ] && r FAIL "load paths outside the system and the bundle" "$(head -3 "$OUT/absolute-loads.txt" | tr '\n' ' ')" || r PASS "load paths" "system or bundle-relative only"
 # An rpath a user can write to lets anyone plant a dylib (library validation is off); /Applications is admin-writable.
 # A root-owned one only leaks a build path
