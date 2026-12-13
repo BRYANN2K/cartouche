@@ -249,7 +249,8 @@ jobs:
   # A cold run builds Wine, Boost, xz, zstd and libarchive from source; the caches
   # keep later runs well under the timeout.
   bundle:
-    name: bundle
+    # Branch protection requires the app check. Keep the job ID for coverage and required.
+    name: app
     runs-on: xcode-27
     timeout-minutes: 120
     steps:
