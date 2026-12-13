@@ -48,7 +48,7 @@ final class SteamInstallCenter {
             return
         }
         guard let version = integrationVersion(),
-              CartoucheVersion.compare(version, "0.1.2-1") != .orderedAscending else {
+              CartoucheVersion.compare(version, "0.2.0-beta1-1") != .orderedAscending else {
             status = Status(game: game, state: "failed", message: String(localized: "Update the Steam integration in Settings > Steam to install games in the background."), licenses: [])
             return
         }
@@ -123,10 +123,21 @@ final class SteamInstallCenter {
               let state = json["state"] as? String else { return nil }
         licensePayload = json["licenses"] as? [[String: Any]] ?? []
         let licenses = licensePayload.compactMap { row -> License? in
-            guard let string = row["url"] as? String, let url = URL(string: string), url.scheme == "https" else { return nil }
+            guard let string = row["url"] as? String, let url = Self.agreementURL(string) else { return nil }
             return License(id: String(describing: row["id"] ?? string), url: url)
         }
         return Status(game: game, state: state, message: (json["message"] as? String).map(Self.explain), licenses: licenses)
+    }
+
+    // Steam hands some agreements out as http://store.steampowered.com//eula/…: Valve's own
+    // hosts are read over https, any other plain-http link stays out
+    nonisolated static func agreementURL(_ string: String) -> URL? {
+        guard var parts = URLComponents(string: string), let host = parts.host?.lowercased() else { return nil }
+        let valve = host == "steampowered.com" || host.hasSuffix(".steampowered.com")
+        guard parts.scheme == "https" || (parts.scheme == "http" && valve) else { return nil }
+        parts.scheme = "https"
+        while parts.path.contains("//") { parts.path = parts.path.replacingOccurrences(of: "//", with: "/") }
+        return parts.url
     }
 
     // The Steam worker reports short codes; the panel shows what the player can do about them

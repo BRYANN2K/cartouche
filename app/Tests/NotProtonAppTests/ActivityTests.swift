@@ -626,7 +626,11 @@ struct GameProcessTests {
         #expect(snapshot.runningAppID == 1_245_620)
         #expect(snapshot.trackedPIDs.count == 1 && snapshot.trackedPIDs[game.processIdentifier] != nil)
         game.terminate()
-        game.waitUntilExit()
+        // waitUntilExit can miss the exit under load and block for good: poll with a deadline
+        let gone = Date().addingTimeInterval(10)
+        while fixture.reader.read().runningAppID != nil, Date() < gone {
+            try await Task.sleep(for: .milliseconds(50))
+        }
         #expect(fixture.reader.read().runningAppID == nil)
     }
 

@@ -148,7 +148,7 @@ final class CouchNavigator {
     }
 
     static func lists(_ library: LibraryModel) -> [SidebarItem] {
-        let fixed: [SidebarItem] = [.all, .favorites] + GameSource.pc.map { .source($0) }
+        let fixed: [SidebarItem] = [.all, .favorites] + library.sidebarSources.map { .source($0) }
         let consoles = library.consoles.map { SidebarItem.source(.console($0)) }
         return (fixed + consoles).filter { $0 == .all || $0 == library.selection || library.badge($0) != nil }
     }
@@ -160,13 +160,15 @@ final class CouchNavigator {
 
     static func games(_ library: LibraryModel) -> [Game] { sections(library).flatMap(\.games) }
 
-    // As LazyVGrid's adaptive columns count them: 20 points of padding on each side, 18 between cards
-    func columns(_ shape: CoverShape) -> Int {
-        let minimum: CGFloat = shape == .square ? 170 : 150
-        return max(1, Int((gridWidth - 40 + 18) / (minimum + 18)))
-    }
+    // The grid's own count: every cover shape lays out in the same 132-point columns
+    func columns(_ shape: CoverShape) -> Int { LibraryGrid.columns(width: gridWidth) }
 
     private func move(_ direction: CouchCommand.Direction, in library: LibraryModel) {
+        Self.move(direction, in: library, columns: columns)
+    }
+
+    // The arrow keys of the library grid move the same way
+    static func move(_ direction: CouchCommand.Direction, in library: LibraryModel, columns: (CoverShape) -> Int) {
         let sections = Self.sections(library)
         guard !sections.isEmpty else { return }
         guard let id = library.selectedGameID,

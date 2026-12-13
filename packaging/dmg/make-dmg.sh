@@ -24,11 +24,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# hdiutil fails now and then with "Resource busy" (exit 16) while the system scans a new image
+hd() {
+    n=1
+    until hdiutil "$@"; do
+        [ "$n" -lt 5 ] || return 1
+        sleep "$n"; n=$((n + 1))
+    done
+}
+
 # Room for the app, the background and HFS+ overhead
 size=$(( $(du -sk "$app" | cut -f1) / 1024 + 20 ))
-hdiutil create -quiet -size "${size}m" -fs HFS+ -volname "$name" "$work/rw.dmg"
+hd create -quiet -size "${size}m" -fs HFS+ -volname "$name" "$work/rw.dmg"
 mkdir "$mnt"
-hdiutil attach -quiet -nobrowse -noautoopen -noverify -mountpoint "$mnt" "$work/rw.dmg"
+hd attach -quiet -nobrowse -noautoopen -noverify -mountpoint "$mnt" "$work/rw.dmg"
 attached=1
 
 ditto "$app" "$mnt/Cartouche.app"
@@ -38,8 +47,8 @@ tiffutil -cathidpicheck "$here/background.png" "$here/background@2x.png" -out "$
 # Icon centers match background.swift's arrow
 swift "$here/layout.swift" "$mnt" "Cartouche.app=170,120" "Applications=490,120"
 
-hdiutil detach -quiet "$mnt"
+hd detach -quiet "$mnt"
 attached=
 rm -f "$out"
-hdiutil convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$out"
+hd convert -quiet "$work/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$out"
 echo "==> make-dmg: $out"

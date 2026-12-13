@@ -94,6 +94,13 @@ struct ProblemSurfaceTests {
         #expect(GameExit.reason(status: 5, stopped: true, ranFor: 2, crashed: true, outlived: false) == nil)
         // A stub launcher whose game plays on in its window
         #expect(GameExit.reason(status: 0, stopped: false, ranFor: 1, crashed: false, outlived: true) == nil)
+        // Wine booted for over a minute, then the game failed at once
+        #expect(GameExit.reason(status: 1, stopped: false, ranFor: 75, crashed: false, outlived: false, window: 70) == .exitCode(1))
+        #expect(GameExit.reason(status: 0, stopped: false, ranFor: 75, crashed: false, outlived: false, window: 70) == .quick)
+        #expect(GameExit.reason(status: 1, stopped: false, ranFor: 75, crashed: false, outlived: false) == .exitCode(1))
+        #expect(GameExit.reason(status: 1, stopped: false, ranFor: 600, crashed: false, outlived: false, window: 70) == nil)
+        #expect(GameExit.reason(status: 0, stopped: false, ranFor: 75, crashed: false, outlived: false, window: 5) == nil)
+        #expect(GameExit.reason(status: 0, stopped: false, ranFor: 200, crashed: false, outlived: false) == nil)
         #expect(GameExit.backtrace("fixme:d3d\nall good\n") == nil)
         #expect(GameExit.backtrace("noise\nwine: Unhandled page fault\nBacktrace:\n=>0 0x1234") == "wine: Unhandled page fault\nBacktrace:\n=>0 0x1234")
     }
@@ -199,6 +206,23 @@ struct ProblemSurfaceTests {
         #expect(notice.log == CrashLog.latest(in: s.folder.root))
         #expect(notice.summary.contains("Backtrace:"))
         #expect(notice.detail == "It crashed. Its log keeps the backtrace.")
+    }
+
+    @Test("A game whose window showed then closed at once reads as unexpected, and the window probe stops once seen")
+    func windowThenExit() async throws {
+        let s = try scene("exit-window")
+        defer { try? FileManager.default.removeItem(at: s.work) }
+        try launcher(in: s)
+        let c = center(s)
+        c.windowPoll = .milliseconds(50)
+        let probes = Box(0)
+        c.hasWindow = { _ in probes.value += 1; return probes.value >= 3 }
+        _ = try launch(c, s, "sleep 1; exit 2")
+        #expect(await waitFor { c.exitNotice != nil })
+        #expect(c.exitNotice?.reason == .exitCode(2))
+        let seen = probes.value
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(probes.value == seen)
     }
 
     @Test("Stop, End Wine Session, a game window that stays and a client in the session are not unexpected")

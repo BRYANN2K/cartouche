@@ -219,6 +219,8 @@ struct AgentControls: AgentToolProvider {
 enum AgentNotifier {
 
     static let category = "CARTOUCHE_AGENT_APPROVAL"
+    // Its own category: a category's buttons apply to every banner already delivered in it
+    static let longCategory = "CARTOUCHE_AGENT_APPROVAL_LONG"
     static let allowAction = "allow"
     static let denyAction = "deny"
 
@@ -230,26 +232,42 @@ enum AgentNotifier {
 
     @MainActor
     static func register(in router: NotificationRouter = .shared) {
-        router.handle(category: category) { action, info in
-            guard let id = info["approval"].flatMap(UUID.init(uuidString:)) else { return }
-            switch action {
-            case allowAction: Self.onAnswer(id, true)
-            case denyAction: Self.onAnswer(id, false)
-            default: break
+        for name in [category, longCategory] {
+            router.handle(category: name) { action, info in
+                guard let id = info["approval"].flatMap(UUID.init(uuidString:)) else { return }
+                switch action {
+                case allowAction: Self.onAnswer(id, true)
+                case denyAction: Self.onAnswer(id, false)
+                default: break
+                }
             }
         }
+    }
+
+    // The client is already "An agent claiming to be …": the banner names it as the sheet does.
+    static func body(client: String, text: String) -> String {
+        String(localized: "\(client) wants to \(text).")
+    }
+
+    // A banner cuts a long body: past this, Allow is only offered where the request shows whole.
+    static let bannerCap = 180
+
+    static func spec(id: UUID, client: String, text: String) -> NotificationSpec {
+        let body = body(client: client, text: text)
+        let deny = NotificationButton(id: denyAction, title: String(localized: "Deny"))
+        let short = body.count <= bannerCap
+        return NotificationSpec(
+            identifier: id.uuidString,
+            title: String(localized: "Cartouche agent request"),
+            body: body,
+            category: short ? category : longCategory,
+            actions: short ? [NotificationButton(id: allowAction, title: String(localized: "Allow"), requiresUnlock: true), deny] : [deny],
+            userInfo: ["approval": id.uuidString])
     }
 
     @MainActor
     static func post(_ approval: AgentApproval, router: NotificationRouter = .shared) {
         register(in: router)
-        router.post(NotificationSpec(
-            identifier: approval.id.uuidString,
-            title: String(localized: "Cartouche agent request"),
-            body: approval.text,
-            category: category,
-            actions: [NotificationButton(id: allowAction, title: String(localized: "Allow"), requiresUnlock: true),
-                      NotificationButton(id: denyAction, title: String(localized: "Deny"))],
-            userInfo: ["approval": approval.id.uuidString]))
+        router.post(spec(id: approval.id, client: approval.client, text: approval.text))
     }
 }

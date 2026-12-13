@@ -18,7 +18,7 @@ struct OnboardingView: View {
                     ForEach(OnboardingStep.allCases, id: \.self) { item in
                         HStack(spacing: 10) {
                             ZStack {
-                                Circle().fill(item == model.step ? Color.accentColor : Glass.fill2)
+                                Circle().fill(item == model.step ? Glass.accentFill : Glass.fill2)
                                 if item < model.step {
                                     Image(systemName: "checkmark")
                                 } else {
@@ -94,13 +94,22 @@ struct OnboardingView: View {
     }
 }
 
+// A setup task that failed never shows the « all good » check
+enum SetupStripIcon {
+    static func symbol(working: Bool, failed: Bool) -> String {
+        if working { return "arrow.down.circle" }
+        return failed ? "exclamationmark.triangle" : "checkmark.circle"
+    }
+}
+
 private struct SetupTaskStrip: View {
     let model: OnboardingModel
 
     var body: some View {
+        let failed = model.setup.activity == nil && model.readyTasks.contains { $0.state == .failed }
         HStack(spacing: 12) {
-            Image(systemName: model.setup.anythingWorking ? "arrow.down.circle" : "checkmark.circle")
-                .font(.system(size: 24)).foregroundStyle(Color.accentColor)
+            Image(systemName: SetupStripIcon.symbol(working: model.setup.anythingWorking, failed: failed))
+                .font(.system(size: 24)).foregroundStyle(failed ? Color.orange : Color.accentColor)
             VStack(alignment: .leading, spacing: 4) {
                 if let task = model.setup.activity {
                     Text(verbatim: task.title).font(.system(size: 11, weight: .semibold))
@@ -300,7 +309,7 @@ private struct WelcomeStep: View {
             StepHeader(title: Text("Make room for play."), message: Text("Here is what’s already on this Mac."))
             if let mac = model.machine {
                 Label {
-                    Text(verbatim: "\(mac.chip) · \(mac.memoryGB) GB · macOS \(mac.macOS)")
+                    Text(verbatim: "\(mac.chip) · \(String(localized: "\(String(mac.memoryGB)) GB")) · macOS \(mac.macOS)")
                 } icon: {
                     Image(systemName: "laptopcomputer")
                 }
@@ -561,7 +570,10 @@ private struct StoreTile: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: store.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(verbatim: store.name).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                    if store.isExperimental { ExperimentalTag() }
+                }
                 status.font(.system(size: 11)).foregroundStyle(Glass.label2)
             }
             Spacer(minLength: 8)
@@ -576,7 +588,9 @@ private struct StoreTile: View {
     @ViewBuilder
     private var status: some View {
         switch model.connection(store) {
-        case .connected(let account), .expired(let account): Text(verbatim: account)
+        case .connected(let account), .expired(let account):
+            let shown = StoreConnection.shownAccount(account)
+            if shown.isEmpty { Text("Signed in") } else { Text(verbatim: shown) }
         case .waiting: Text("Signing in…")
         case .notConnected: Text("Optional")
         }
@@ -590,7 +604,14 @@ private struct StoreTile: View {
         case .waiting:
             ProgressView().controlSize(.small).accessibilityLabel(Text("Signing in"))
         case .notConnected, .expired:
-            Button("Sign In") { model.beginSignIn(store) }.buttonStyle(.pill)
+            switch model.launcherStep(store) {
+            case .install?, .failed(_, retry: .install)?:
+                Button("Install") { model.installLauncher(store) }.buttonStyle(.pill)
+            case .installing?, .starting?:
+                ProgressView().controlSize(.small).accessibilityLabel(Text("Installing"))
+            default:
+                Button("Sign In") { model.beginSignIn(store) }.buttonStyle(.pill)
+            }
         }
     }
 }

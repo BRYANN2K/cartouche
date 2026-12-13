@@ -7,7 +7,8 @@ import Observation
 @Observable
 final class PerformanceModel {
 
-    private(set) var plays: [Int: GamePlay] = [:]
+    private(set) var plays: [Int: GamePlay] = [:] { didSet { onPlaysChanged?(plays) } }
+    @ObservationIgnored var onPlaysChanged: (([Int: GamePlay]) -> Void)?
 
     @ObservationIgnored let store: PerformanceStore
     @ObservationIgnored let sharing: PerformanceSharing

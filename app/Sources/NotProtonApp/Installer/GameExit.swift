@@ -30,26 +30,31 @@ struct GameExitNotice: Identifiable, Equatable, Sendable {
 
 enum GameExit {
 
-    // A launcher gone sooner than this never got the game going.
+    // A game gone sooner than this after its window showed never got going.
     static let quick: TimeInterval = 10
+    // Wine can take this long to boot on a busy Mac; a launch that ends with no game window by then failed.
+    static let windowWait: TimeInterval = 180
     static let backtraceLines = 80
     static let tailLines = 60
 
     // Stop, End Wine Session, or a game still running past its launcher (a window, a client in
     // its session) is never unexpected.
+    // `window`: seconds from launch to the game's first window, nil when none was seen.
     static func reason(status: Int32, stopped: Bool, ranFor: TimeInterval, crashed: Bool,
-                       outlived: Bool) -> GameExitNotice.Reason? {
+                       outlived: Bool, window: TimeInterval? = nil) -> GameExitNotice.Reason? {
         guard !stopped, !outlived else { return nil }
         if crashed { return .crashed }
         // Many games return a non-zero code after a normal session, so only an early exit counts.
-        guard ranFor < quick else { return nil }
+        let early = window.map { ranFor - $0 < quick } ?? (ranFor < windowWait)
+        guard early else { return nil }
         return status != 0 ? .exitCode(status) : .quick
     }
 
     static func notice(gameID: String, name: String, status: Int32, stopped: Bool, ranFor: TimeInterval,
-                       outlived: Bool, folder: GameFolder, crashLog: URL?, home: String) -> GameExitNotice? {
+                       window: TimeInterval? = nil, outlived: Bool, folder: GameFolder, crashLog: URL?,
+                       home: String) -> GameExitNotice? {
         guard let reason = Self.reason(status: status, stopped: stopped, ranFor: ranFor, crashed: crashLog != nil,
-                                       outlived: outlived) else { return nil }
+                                       outlived: outlived, window: window) else { return nil }
         let text = Self.summary(name: name, reason: reason, status: status, ranFor: ranFor, folder: folder,
                                 crashLog: crashLog, home: home)
         return GameExitNotice(id: UUID(), gameID: gameID, name: name, reason: reason,

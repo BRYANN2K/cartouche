@@ -6,6 +6,55 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## [Unreleased]
 
+## [0.2.0-beta.1] - 2026-12-13
+
+Please try a game you already play. Check that it launches, try the FPS cap and the in-game menu, then quit and relaunch. [Report any bug, even a small one](https://github.com/BRYANN2K/cartouche/issues/new) with your Mac chip, macOS version, game, store and steps to reproduce. Report security issues privately via [SECURITY.md](https://github.com/BRYANN2K/cartouche/blob/main/SECURITY.md).
+
+- In-game menu, ⌥C: the game's settings over the game (performance, upscaling, background apps) without leaving it.
+- HUD, ⌥⇧C: FPS, 1% low and frame time in a corner of the screen. Off until you turn it on for a game.
+- Upscaling: when a game ships DLSS and turns it on, D3DMetal and DXMT run it on MetalFX, and Cartouche Engine tunes the result. The game's own FSR keeps working as before.
+- Cartouche loads nothing into a game unless that game's settings ask for it.
+- Game page, Advanced: the same per-game settings as the in-game menu, one profile per game.
+- Anti-cheat: on a protected game, found in the compatibility data or in the game's folder, Cartouche Engine and the HUD only run with your consent.
+- Background Apps, ⌥⌘R: pause the apps that slow the game down, a warning when the Mac is overloaded, resume after the game.
+- Library: a bar under the toolbar sorts by name, last played or play time, and an Installed filter hides the rest. Cartouche remembers both.
+- Frame generation: shown as "Soon" in the in-game menu.
+- What's New: a short tour of these additions on first launch.
+- Steam: the compatibility hint names the Cartouche tool.
+- Steam integration 0.2.0-beta1-1: Cartouche updates it in Steam when Steam quits.
+- Release builds sign with one stable local certificate instead of a new ad-hoc signature each time: the Keychain asks one last time for each existing item (choose Always Allow), then never again on updates.
+- The update window shows the release notes from cartouche.bryann2k.dev/changelog, with images, signed like the update. The notes stay embedded in the feed as a fallback.
+- Background Apps: the window no longer opens by itself when Cartouche comes back to the front. It only offers itself before Play, or by hand (⌥⌘R, the menus, the notification).
+- Background Apps: the load alert threshold defaults to 60% CPU and GPU; a threshold you set is still respected.
+- Background Apps: nothing is protected by default anymore. The beta's built-in protected list resets to empty on update; a list you chose yourself is kept.
+- Background Apps: Steam is a launcher, never the "Current game", and its many processes read as one protected "Steam" line. Its load counts as the game's only while a game actually runs.
+- Background Apps: the "All" tab ends with a "System and Others" line, so the rows and it add up to the Mac's CPU.
+- Background Apps: the "Apps" tab lists only what Pause and Quit can act on. CPU, GPU and RAM headers sort the list; the window refreshes every second while it is open.
+- Ubisoft Connect: install the official launcher from Cartouche, sign in, and see the games you own in your library. Open Launcher and Open Store are one click away.
+- Ubisoft Connect and EA app: a game activated from a Steam key (UNO, Rainbow Six Siege…) installs through Steam, where its download really happens. While a launcher opens, the button says so instead of staying on Install.
+- Steam: license agreements sent as plain http links show again over https, so Accept and Install is no longer stuck grey.
+- Sidebar: Steam alone by default. The + next to PC adds the other stores, and a right-click removes one you are not signed in to. Connected stores stay.
+- Keychain: no prompt at launch, and one prompt on update instead of one per store.
+- In-game FPS on anti-cheat games: the outside counter restarts after a failure, and a refused Screen Recording request says so.
+- Steam: signatures for client 1792618285.
+- Security: fixes from an independent audit. Agent approvals show a program's full command line and name the agent in the notification, shells and launchers such as cmd.exe are refused, a retried install asks again, at most 5 approvals wait at once, Winetricks takes verb names only, errors are scrubbed like replies, the action log keeps every argument, and file checks no longer reveal which files exist elsewhere. Uninstall and staging cleanup check the folder they remove, and very large numbers in JSON no longer crash the app. SECURITY.md now says what Full access allows.
+- Uninstalling an Epic, GOG or Amazon game moves only its files, prefix and logs to the Trash. A folder picked in the install sheet now gets the game in its own subfolder, and your other files in it are never touched (#8).
+- Sidebar: the + opens a small menu of stores or consoles. One click adds, the menu stays open, and a second click takes it back while nothing depends on it yet.
+- Sidebar: stores and consoles show their mark in the text colour, or a short text mark.
+- The app and the in-game menu follow the accent colour chosen in System Settings. Red is kept for failures and destructive actions. In dark mode, the Play button is white.
+- In-game menu: the library no longer shows behind the menu when Cartouche hid itself at game launch. A windowed game gets the menu and the HUD over its window only. Over a fullscreen game, the menu opens on the game's Space, and the game keeps the focus when it closes instead of minimizing.
+- In-game menu: a game that already has Cartouche's HUD no longer shows the FPS twice.
+- Cartouche Wine 26.3.1, the first with its own version number: the macOS menu bar reads Cartouche Wine instead of CrossOver-Hosted Application, and a fullscreen game no longer minimizes when the in-game menu opens or closes. Cartouche copies the Metal shader cache to the new name, so games do not rebuild their shaders.
+- In-game menu: Real Frame Limit now caps the game's real frames, live, on DXMT and D3DMetal (30, 40, 60 or None, the default). A game started before the library was in gets it at its next launch; under an anti-cheat the limit is set in the game's own options.
+- In-game menu: settings that do not reach the game yet (sharpness, anti-aliasing, the controller tab's rumble, type and A/B swap) are marked "Soon" instead of doing nothing. Render scale shows only for Cartouche upscaling; under DLSS the game picks its own.
+- In-game menu: the game page's In-Game Menu button and the menu bar item open the menu for the game that is running; the HUD shortcut works before the menu was ever opened, and a game whose profile shows the HUD gets it at launch with its size.
+- Background Apps: the CPU, GPU and RAM titles sit over their columns at every window width, and each refresh costs about half as much.
+- Library: play time and last played count for installer games too, so sorting and Recently Played include them. Arrow keys move through the grid and Return opens the game; up and down, with the keys or a controller, move one visible row.
+- A game that closes right after its window appears gets the crash notice even when Wine takes long to start.
+- VoiceOver: game cards, the favourite star, the in-game menu's switches and sliders, and the menu bar item read their names.
+- Setup: a failed download shows a warning instead of the all-good check.
+- Security: an agent approval shows the whole request or is refused, never a cut-down version; a notification banner too long to show in full offers Deny only. The app no longer carries build-machine library paths.
+
 ## [0.1.3] - 2026-11-16
 
 - Console games: release bundles now include RetroArch. A missing RetroArch installation is explained instead of reporting `RetroArchSessionError error 4`; command failures include RetroArch's reason and log location.

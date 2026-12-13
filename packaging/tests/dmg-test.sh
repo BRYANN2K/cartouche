@@ -12,6 +12,14 @@ mnt="$work/mount"
 attached=
 trap '[ -z "$attached" ] || hdiutil detach -quiet -force "$mnt" 2>/dev/null || true; rm -rf "$work"' EXIT
 
+# hdiutil fails now and then with "Resource busy" (exit 16) while the system scans a new image
+hd() {
+    n=1
+    until hdiutil "$@"; do
+        [ "$n" -lt 5 ] || return 1
+        sleep "$n"; n=$((n + 1))
+    done
+}
 fail() { echo "dmg-test: $*" >&2; exit 1; }
 
 app="$work/Cartouche.app"
@@ -24,7 +32,7 @@ sh "$repo/packaging/dmg/make-dmg.sh" "$app" "$work/Cartouche-0.1.0.dmg" > /dev/n
 hdiutil imageinfo "$work/Cartouche-0.1.0.dmg" 2>/dev/null | grep -q 'Format: UDZO' || fail "the image is not compressed read-only (UDZO)"
 
 mkdir "$mnt"
-hdiutil attach -quiet -nobrowse -noautoopen -readonly -mountpoint "$mnt" "$work/Cartouche-0.1.0.dmg"
+hd attach -quiet -nobrowse -noautoopen -readonly -mountpoint "$mnt" "$work/Cartouche-0.1.0.dmg"
 attached=1
 
 [ "$(diskutil info "$mnt" | sed -n 's/^ *Volume Name: *//p')" = Cartouche ] || fail "the volume is not named Cartouche"
@@ -43,7 +51,7 @@ grep -q 'ShowToolbar=0 .*WindowBounds={{200, 120}, {660, 428}}' "$work/layout" |
 grep -qx 'Cartouche.app Iloc blob 170,120' "$work/layout" || fail "Cartouche.app is not where the arrow starts"
 grep -qx 'Applications Iloc blob 490,120' "$work/layout" || fail "Applications is not where the arrow points"
 
-hdiutil detach -quiet "$mnt"
+hd detach -quiet "$mnt"
 attached=
 
 # What the window, the cask and the tap say about the signature

@@ -11,7 +11,7 @@ struct ThisMacSection: View {
                 Text(verbatim: "macOS \(mac.macOS)").foregroundStyle(.secondary)
             } label: {
                 Text(verbatim: "Apple \(mac.chip)")
-                Text(verbatim: "\(ProcessInfo.processInfo.processorCount)-core CPU, \(mac.memoryGB) GB")
+                Text("\(ProcessInfo.processInfo.processorCount)-core CPU, \(String(mac.memoryGB)) GB")
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -138,7 +138,7 @@ struct ToolkitQuestionSheet: View {
                 }
                 Button("Copy") { Task { await model.answerToolkit(.copy) } }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.borderedProminent).tint(Glass.accentFill)
             }
         }
         .padding(24)

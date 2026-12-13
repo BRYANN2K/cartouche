@@ -122,6 +122,12 @@ struct PlayerIntegrationTests {
         return x.map { $0 * 160 / width }
     }
 
+    // The test core keeps its frame count at the start of its RAM
+    static func frame(_ session: RetroArchSession) async throws -> UInt32 {
+        let bytes = try await session.readMemory(address: 0, bytes: 4)
+        return bytes.reversed().reduce(0) { $0 << 8 | UInt32($1) }
+    }
+
     @Test func resumeFromSlotThreeShowsThatMoment() async throws {
         let scene = try await Scene("slot")
         try await scene.player.play(scene.request)
@@ -131,8 +137,12 @@ struct PlayerIntegrationTests {
         try await session.setOption("pause", on: true)
         try await session.saveState(slot: 3)
         let savedBar = try Self.bar(await session.screenshot())
+        let savedFrame = try await Self.frame(session)
         try await session.setOption("pause", on: false)
-        try await Task.sleep(for: .milliseconds(900))
+        // Far enough that the Auto state cannot pass for slot 3, however slowly frames run here
+        try await Task.sleep(for: .milliseconds(5000))
+        try await session.setOption("pause", on: true)
+        let autoFrame = try await Self.frame(session)
         let report = await scene.player.quit()
         #expect(report.stop.way == .quit)
 
@@ -150,11 +160,11 @@ struct PlayerIntegrationTests {
         let screen = try await resumed.screenshot()
         let screenBar = try Self.bar(screen)
         #expect(status.state == .paused || status.state == .playing)
-        // The bar moves a pixel a frame; up to a second of frames runs between the load and the pause on a VM,
-        // a fresh start would land 100 or more pixels away
+        // A few frames run between the load and the pause: the game sits after slot 3's moment and well before Auto's
         let a = try #require(savedBar), b = try #require(screenBar)
-        let moved = (b - a + 160) % 160
-        #expect(moved < 60, "slot 3 showed the bar at x=\(a), the resumed game at x=\(b)")
+        let resumedFrame = try await Self.frame(resumed)
+        #expect(resumedFrame >= savedFrame && resumedFrame - savedFrame < (autoFrame - savedFrame) / 2,
+                "slot 3 saved at frame \(savedFrame), Auto at \(autoFrame), resumed at \(resumedFrame)")
         var line = "evidence: slot 3 saved with the bar at x=\(a); resumed from slot 3 with the bar at x=\(b), status \(status.state)"
         if let picture = slot3.picture {
             let pictureBar = try Self.bar(Data(contentsOf: picture))

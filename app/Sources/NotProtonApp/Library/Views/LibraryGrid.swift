@@ -9,9 +9,16 @@ struct LibraryGrid: View {
     @Environment(ConsoleCenter.self) private var consoles: ConsoleCenter?
     @Environment(ControlsCenter.self) private var controls: ControlsCenter?
     @Environment(StoreCenter.self) private var stores: StoreCenter?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var droppedCover: (game: Game, image: URL)?
+    @State private var width: CGFloat = 0
+    @FocusState private var focused: Bool
+
+    // As the LazyVGrid below lays cards out: 12 + 16 points of padding, 132-point cards 16 apart
+    static func columns(width: CGFloat) -> Int { max(1, Int((width - 28 + 16) / (132 + 16))) }
 
     var body: some View {
+        let motion = Motion(reduceMotion: reduceMotion)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 LibraryNotices(model: model)
@@ -27,7 +34,7 @@ struct LibraryGrid: View {
                                         Text(title).font(.system(size: 13, weight: .bold))
                                         Text(String(section.games.count))
                                             .font(.system(size: 12, weight: .medium))
-                                            .foregroundStyle(Glass.label3)
+                                            .foregroundStyle(Glass.label2)
                                     }
                                     .padding(.horizontal, 4)
                                     .accessibilityElement(children: .combine)
@@ -36,7 +43,7 @@ struct LibraryGrid: View {
                                     Color.clear.accessibilityHidden(true)
                                 }
                             }
-                            .frame(height: 22, alignment: .bottomLeading)
+                            .frame(height: section.title == nil ? 0 : 22, alignment: .bottomLeading)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 16, alignment: .top)],
                                       alignment: .leading, spacing: 22) {
                                 ForEach(section.games) { game in
@@ -47,10 +54,33 @@ struct LibraryGrid: View {
                     }
                 }
                 .padding(EdgeInsets(top: 8, leading: 12, bottom: 24, trailing: 16))
+                .animation(motion.grid, value: model.sort)
+                .animation(motion.grid, value: model.showNotInstalled)
             }
         }
         .softScrollEdges(top: Glass.toolbarHeight + 24, bottom: 24)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { controls?.couch.gridWidth = $0 }
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) {
+            width = $0
+            controls?.couch.gridWidth = $0
+        }
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { press in
+            let direction: CouchCommand.Direction = switch press.key {
+            case .leftArrow: .left
+            case .rightArrow: .right
+            case .upArrow: .up
+            default: .down
+            }
+            CouchNavigator.move(direction, in: model, columns: { _ in Self.columns(width: width) })
+            return .handled
+        }
+        .onKeyPress(.return) {
+            guard model.selectedGame != nil else { return .ignored }
+            model.showPanel = true
+            return .handled
+        }
         .confirmationDialog(
             Text("Use this image as the cover of \(droppedCover?.game.name ?? "")?"),
             isPresented: Binding(get: { droppedCover != nil }, set: { if !$0 { droppedCover = nil } })
@@ -71,14 +101,19 @@ struct LibraryGrid: View {
             isSelected: model.selectedGameID == game.id,
             isFavorite: model.isFavorite(game.id),
             override: model.coverOverride(for: game.id),
-            onSelect: { model.select(game.id) },
+            onSelect: {
+                model.select(game.id)
+                focused = true
+            },
             onFavorite: { model.toggleFavorite(game.id) },
             onDropCover: { droppedCover = (game, $0) },
             menu: { GameMenu.items(for: game, in: model, stores: stores, consoles: consoles) },
             perform: { actions.perform($0, on: game) },
             antiCheatBlocked: game.version != .mac && (compat.map { compat in
-                compat.resolved(game, method: .wine).showsLinuxBlock(game.steamAppID.flatMap { compat.antiCheat(appID: $0) })
+                compat.resolved(game, method: .wine).showsLinuxBlock(
+                    (game.steamAppID ?? game.compatAppID).flatMap { compat.antiCheat(appID: $0) })
             } ?? false),
+            antiCheatUnknown: model.antiCheatUnknown(game),
             layoutShape: shape
         )
     }
