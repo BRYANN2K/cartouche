@@ -76,7 +76,10 @@ struct AdvancedGameRows: View {
                     .toggleStyle(.switch)
                     .controlSize(.small)
                     .labelsHidden()
+                    // AppKit can leave the knob drawn on after the binding turns off.
+                    // Recreate the control for both consent and effective state changes.
                     .id(confirmingSharpening)
+                    .id(access.sharpening)
             }
             divider
             VStack(alignment: .leading, spacing: 8) {
