@@ -48,6 +48,35 @@ struct CouchModeTests {
         }
     }
 
+    @Test("The library grid's arrow keys move the selection by card and by row; Return opens the game page")
+    func keyboardGrid() async throws {
+        let scene = try await Scene("grid-keys")
+        defer { scene.fixture.remove() }
+        let model = scene.model
+        #expect(LibraryGrid.columns(width: 1000) == 6)
+        #expect(LibraryGrid.columns(width: 100) == 1)
+        let games = CouchNavigator.games(model)
+        try #require(games.count >= 4)
+        let move = { (d: CouchCommand.Direction) in CouchNavigator.move(d, in: model, columns: { _ in 2 }) }
+        model.select(games[0].id)
+        move(.right)
+        #expect(model.selectedGameID == games[1].id)
+        move(.down)
+        #expect(model.selectedGameID == games[3].id)
+        move(.left)
+        #expect(model.selectedGameID == games[2].id)
+        move(.up)
+        #expect(model.selectedGameID == games[0].id)
+        move(.left)
+        #expect(model.selectedGameID == games[0].id)
+
+        let grid = try SourceScan.body(of: "LibraryGrid: View", in: "Library/Views/LibraryGrid.swift")
+        #expect(grid.contains(".onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow])"))
+        #expect(grid.contains(".onKeyPress(.return)"))
+        #expect(grid.contains("model.showPanel = true"))
+        #expect(grid.contains("focused = true"))
+    }
+
     @Test("From launch to Play with the controller only: pick a game, open it, play it")
     func toPlay() async throws {
         let scene = try await Scene("couch")
@@ -58,13 +87,15 @@ struct CouchModeTests {
         let games = CouchNavigator.games(model)
         #expect(model.selectedGameID == games.first?.id, "the ring has a game to sit on at once")
         #expect(couch.ringsGame)
-        #expect(couch.columns(.portrait) == 5)
+        // The grid shows 6 columns at 1000 points: down moves one visible row
+        #expect(couch.columns(.portrait) == LibraryGrid.columns(width: 1000))
+        #expect(couch.columns(.portrait) == 6)
 
         couch.tick(Self.press([.right]), at: 0)
         #expect(model.selectedGameID == games[1].id)
         couch.tick(.idle, at: 0.1)
         couch.tick(Self.press([.down]), at: 0.2)
-        #expect(model.selectedGameID == games[6].id)
+        #expect(model.selectedGameID == games[7].id)
         couch.tick(.idle, at: 0.3)
         couch.tick(Self.press([.up]), at: 0.4)
         couch.tick(.idle, at: 0.5)

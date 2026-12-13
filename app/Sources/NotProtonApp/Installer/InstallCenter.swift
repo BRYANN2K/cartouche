@@ -88,6 +88,7 @@ final class InstallCenter {
         guard let record = InstalledGames.record(in: folder) else { return false }
         return GameWindows.any(owners: Set(GameProcesses().pids(installFolder: record.gameRoot)))
     }
+    @ObservationIgnored var windowPoll: Duration = .seconds(1)
     @MainActor private static var compatModel: CompatibilityModel?
 
     init(engine: InstallEngine = InstallEngine(), notifier: (any InstallNotifying)? = nil) {
@@ -373,8 +374,8 @@ final class InstallCenter {
     // game or a program the user opened keeps its session. A game still showing a
     // window (its launcher was only a stub) is waited out the same way, so Play comes
     // back once it is gone. A crash's backtrace is kept beside the game's log. A crash,
-    // an error exit or a launcher gone within seconds, with nothing of the game left,
-    // becomes the "quit unexpectedly" notice.
+    // or a game gone within seconds of its first window (or that never showed one), with
+    // nothing of the game left, becomes the "quit unexpectedly" notice.
     func watchSession(_ run: InstallRun, for game: Game, in installs: URL,
                       performance: LocalPerformanceSession? = nil,
                       drain timeout: TimeInterval = WineSession.drain) {
@@ -387,9 +388,19 @@ final class InstallCenter {
         let started = Date()
         let home = NSHomeDirectory()
         let onSessionEnded = onSessionEnded
+        let poll = windowPoll
         playingGames.insert(game.id)
         playingRuns[game.id] = run
         endedByUser.remove(game.id)
+        // Wine can boot for a minute before the game starts: its first window dates the start
+        let firstWindow = Task.detached { () -> TimeInterval? in
+            guard let folder = GameFolder.of(game, in: installs) else { return nil }
+            while !Task.isCancelled, Date().timeIntervalSince(started) < GameExit.windowWait {
+                if windowed(folder) { return Date().timeIntervalSince(started) }
+                try? await Task.sleep(for: poll)
+            }
+            return nil
+        }
         Task.detached { [weak self] in
             defer {
                 performance?.finish()
@@ -398,6 +409,8 @@ final class InstallCenter {
             let runners = load().runners
             let status = await run.exitStatus()
             let ranFor = Date().timeIntervalSince(started)
+            firstWindow.cancel()
+            let window = await firstWindow.value
             await self?.endedPlaying(game.id, run: run)
             let userEnded = await self?.takeEndedByUser(game.id) ?? false
             let stopped = run.wasStopped || userEnded
@@ -405,7 +418,8 @@ final class InstallCenter {
             let crash = CrashLog.keep(folder.gameLog, in: folder.root)
             // A backtrace settles it: no need to wait out the session first.
             if crash != nil, let notice = GameExit.notice(gameID: game.id, name: game.name, status: status, stopped: stopped,
-                                                          ranFor: ranFor, outlived: false, folder: folder, crashLog: crash, home: home) {
+                                                          ranFor: ranFor, window: window, outlived: false, folder: folder,
+                                                          crashLog: crash, home: home) {
                 await self?.report(notice)
             }
             var outlived = false
@@ -430,7 +444,8 @@ final class InstallCenter {
                 }
             }
             if crash == nil, let notice = GameExit.notice(gameID: game.id, name: game.name, status: status, stopped: stopped,
-                                                          ranFor: ranFor, outlived: outlived, folder: folder, crashLog: nil, home: home) {
+                                                          ranFor: ranFor, window: window, outlived: outlived, folder: folder,
+                                                          crashLog: nil, home: home) {
                 await self?.report(notice)
             }
             guard session != nil else { return }

@@ -295,9 +295,9 @@ struct OnboardingFlowTests {
     @Test("Only the manifest-pinned Cartouche Wine is recommended, never WineHQ")
     func crossOverDefault() throws {
         let manifest = try RunnerManifest.bundled()
-        #expect(RunnerOffer.recommended(manifest)?.id == "wine-crossover-26.3.0-2")
+        #expect(RunnerOffer.recommended(manifest)?.id == "wine-crossover-26.3.1")
         let reversed = RunnerManifest(format: manifest.format, revision: manifest.revision, builds: manifest.builds.reversed())
-        #expect(RunnerOffer.recommended(reversed)?.id == "wine-crossover-26.3.0-2")
+        #expect(RunnerOffer.recommended(reversed)?.id == "wine-crossover-26.3.1")
         let wineHQOnly = RunnerManifest(format: manifest.format, revision: manifest.revision,
                                       builds: manifest.builds.filter { $0.origin == .winehq })
         #expect(RunnerOffer.recommended(wineHQOnly) == nil)
@@ -407,5 +407,15 @@ struct OnboardingFlowTests {
         #expect(PrivacyChoices(defaults: scene.scratch.defaults).fetchMacReports == false)
         #expect(next.step == .permissions)
         #expect(next.state.gamesFolder == "/tmp/games")
+    }
+}
+
+@Suite("Onboarding setup strip")
+struct SetupStripIconTests {
+    @Test("A failed download shows a warning, never the « all good » check")
+    func failedIsNotACheck() {
+        #expect(SetupStripIcon.symbol(working: false, failed: true) == "exclamationmark.triangle")
+        #expect(SetupStripIcon.symbol(working: false, failed: false) == "checkmark.circle")
+        #expect(SetupStripIcon.symbol(working: true, failed: false) == "arrow.down.circle")
     }
 }

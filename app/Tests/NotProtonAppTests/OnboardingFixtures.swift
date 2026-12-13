@@ -243,7 +243,7 @@ final class StubBuildbot: URLProtocol, @unchecked Sendable {
 @discardableResult
 func sheetSnapshot<V: View>(_ view: V, named name: String, size: CGSize = CGSize(width: 660, height: 620),
                             dark: Bool = false, settle: Double = 0.4) async -> CGSize {
-    let window = NSWindow(contentRect: CGRect(origin: .zero, size: size),
+    let window = TestWindow(contentRect: CGRect(origin: .zero, size: size),
                           styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
     window.animationBehavior = .none
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -259,8 +259,7 @@ func sheetSnapshot<V: View>(_ view: V, named name: String, size: CGSize = CGSize
     }
     let frame = window.contentView?.superview ?? window.contentView!
     if let folder = ProcessInfo.processInfo.environment["CARTOUCHE_SNAPSHOTS"],
-       let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) {
-        frame.cacheDisplay(in: frame.bounds, to: rep)
+       let rep = renderedBitmap(frame) {
         let url = URL(filePath: folder).appending(path: "\(name)-\(dark ? "dark" : "light").png")
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? rep.representation(using: .png, properties: [:])?.write(to: url)

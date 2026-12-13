@@ -33,6 +33,55 @@ struct InstallLibraryTests {
         #expect(model.otherGames.contains { $0.source == .console("NES") })
     }
 
+    @Test("An installer or store game's Cartouche sessions fill its Last Played and Play Time")
+    func sessionsReachLibrary() throws {
+        let work = try scratchDirectory("installer-sessions")
+        let defaults = ScratchDefaults()
+        let model = LibraryModel(store: LibraryStore(folder: work), defaults: defaults.defaults)
+        let ended = Date(timeIntervalSince1970: 1_800_000_000)
+        let installed = InstalledGame(id: "sample", name: "Sample Game", appID: 632_470, runnerID: "r", prefix: "/p",
+                                      exe: "/p/game.exe", installedAt: ended, installerFolder: "/x", redistributables: [])
+        var store = Game(id: "epic:x", source: .epic, name: "Store Game", installed: true)
+        store.compatAppID = 1_000
+        model.otherGames = [store, Game(id: "epic:y", source: .epic, name: "Never Played", installed: true)]
+        let other = InstalledGame(id: "other", name: "Another Game", appID: nil, runnerID: "r", prefix: "/q",
+                                  exe: "/q/game.exe", installedAt: ended, installerFolder: "/y", redistributables: [])
+        model.showInstalledGames([other, installed])
+        #expect(model.recentlyPlayed.isEmpty)
+
+        func play(_ appID: Int, minutes: Double, ended: Date) -> GamePlay? {
+            GamePlay.summarize([StoredSession(appID: appID, setup: PlaySetup(runnerID: "r", translation: .rosetta),
+                                              runnerName: "r", started: ended.addingTimeInterval(-minutes * 60),
+                                              ended: ended, measurement: .on)])
+        }
+        model.sessionPlays = [632_470: play(632_470, minutes: 95, ended: ended)!,
+                              1_000: play(1_000, minutes: 5, ended: ended.addingTimeInterval(-3600))!]
+        let game = try #require(model.game("installer:sample"))
+        #expect(game.lastPlayed == ended)
+        #expect(game.playtimeMinutes == 95)
+        #expect(model.game("epic:x")?.playtimeMinutes == 5)
+        #expect(model.game("epic:x")?.lastPlayed == ended.addingTimeInterval(-3600))
+        #expect(model.game("epic:y")?.lastPlayed == nil)
+        #expect(model.recentlyPlayed.map(\.name) == ["Sample Game"])
+        model.sort = .playTime
+        #expect(model.games(in: .source(.installer)).map(\.name) == ["Sample Game", "Another Game"])
+    }
+
+    @Test("Loaded sessions are handed to the library")
+    func playsHandedOver() async throws {
+        let work = try scratchDirectory("installer-plays")
+        let scratch = ScratchDefaults()
+        let store = PerformanceStore(folder: work.appending(path: "performance"))
+        try store.add(StoredSession(appID: 632_470, setup: PlaySetup(runnerID: "r", translation: .rosetta), runnerName: "r",
+                                    started: Date(timeIntervalSince1970: 0), ended: Date(timeIntervalSince1970: 600),
+                                    measurement: .on), folder: "s")
+        let performance = PerformanceModel(store: store, defaults: scratch.defaults)
+        let model = LibraryModel(store: LibraryStore(folder: work), defaults: scratch.defaults)
+        performance.onPlaysChanged = { model.sessionPlays = $0 }
+        await performance.refresh()
+        #expect(model.sessionPlays[632_470]?.played == 600)
+    }
+
     @Test("Back from an installer opened from Add Games closes the sheet, then hands back to Add Games")
     func backToAddGames() async throws {
         let work = try scratchDirectory("installer-back")

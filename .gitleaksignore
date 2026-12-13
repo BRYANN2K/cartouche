@@ -1,0 +1,7 @@
+# Reviewed 2026-11-05: fake token values in AgentTests fixtures, and Sparkle's PUBLIC EdDSA key (SUPublicEDKey) in a build note
+19a1c03bbb5145af5ff4fc45898916ddfe8b7d20:app/Tests/NotProtonAppTests/AgentTests.swift:generic-api-key:1044
+19a1c03bbb5145af5ff4fc45898916ddfe8b7d20:app/Tests/NotProtonAppTests/AgentTests.swift:generic-api-key:1049
+556b44d20d43f3d1e232bf587e41c01be7043018:docs/research/release-0.2.0-beta/build-beta1.md:generic-api-key:126
+# Reviewed 2026-11-06: the fake AWS pair planted by the gate's selftest, before it was split (da15103f); the public commit never had it
+da15103fdf729096b6225067a903348f453c0e7d:security/tests/planted-defects.sh:aws-access-token:15
+da15103fdf729096b6225067a903348f453c0e7d:security/tests/planted-defects.sh:generic-api-key:15

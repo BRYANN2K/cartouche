@@ -94,7 +94,9 @@ main() {
 }
 
 fetch() {
-    curl -fsSL --proto "$proto" --retry 2 -o "$work/$1" "$release/$1"
+    curl -fsSL --proto "$proto" --retry 2 -o "$work/$1" "$release/$1" || return 1
+    # Some curl builds report success after a failed retry without writing a file.
+    [ -s "$work/$1" ]
 }
 
 # Nothing runs until the whole script has arrived
